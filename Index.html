@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aaj Ka Rate — Gold & Silver Price in INR</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+  body {
+    min-height:100vh;
+    background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);
+    color:#fff; display:flex; flex-direction:column; align-items:center; padding:20px;
+  }
+  h1 {
+    font-size:2rem; margin:20px 0 5px;
+    background:linear-gradient(90deg,#FFD700,#FFA500);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  .sub { color:#aab; margin-bottom:25px; }
+  .grid {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:16px; width:100%; max-width:900px;
+  }
+  .card {
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,215,0,0.3);
+    border-radius:16px; padding:22px; text-align:center;
+  }
+  .card:hover { transform:translateY(-4px); }
+  .label { font-size:0.85rem; color:#ccc; letter-spacing:1px; }
+  .icon { font-size:2rem; margin:8px 0; }
+  .price { font-size:1.5rem; font-weight:700; color:#FFD700; }
+  .silver .price { color:#C0C0C0; }
+  .unit { font-size:0.8rem; color:#999; margin-top:4px; }
+  button {
+    margin-top:20px; padding:10px 26px; border:none; border-radius:25px;
+    background:linear-gradient(90deg,#FFD700,#FFA500);
+    font-weight:bold; cursor:pointer;
+  }
+  .info { margin-top:20px; color:#aaa; font-size:0.85rem; }
+  .loader { margin:30px; color:#FFD700; }
+  .error { color:#ff6b6b; }
+  footer {
+    margin-top:auto; padding:20px; color:#777; font-size:0.75rem;
+    max-width:700px; text-align:center; line-height:1.5;
+  }
+</style>
+</head>
+<body>
+  <h1>🪙 Aaj Ka Rate</h1>
+  <p class="sub">Gold & Silver Price (INR) — Live</p>
+
+  <div class="grid" id="cards" style="display:none">
+    <div class="card">
+      <div class="label">GOLD 24K</div>
+      <div class="icon">🥇</div>
+      <div class="price" id="g24">--</div>
+      <div class="unit">per 10 grams</div>
+      <div class="unit" id="g24g"></div>
+    </div>
+    <div class="card">
+      <div class="label">GOLD 22K</div>
+      <div class="icon">🪙</div>
+      <div class="price" id="g22">--</div>
+      <div class="unit">per 10 grams</div>
+      <div class="unit" id="g22g"></div>
+    </div>
+    <div class="card">
+      <div class="label">GOLD 18K</div>
+      <div class="icon">💍</div>
+      <div class="price" id="g18">--</div>
+      <div class="unit">per 10 grams</div>
+    </div>
+    <div class="card silver">
+      <div class="label">SILVER</div>
+      <div class="icon">🥈</div>
+      <div class="price" id="silver">--</div>
+      <div class="unit">per 1 kg</div>
+      <div class="unit" id="silverg"></div>
+    </div>
+  </div>
+
+  <div class="loader" id="loader">⏳ Rate load ho rahi hai...</div>
+  <button onclick="loadRates()">🔄 Refresh</button>
+  <div class="info" id="info"></div>
+
+  <footer>
+    ⚠️ Disclaimer: Ye rates international spot price ko INR me convert karke banaye jaate hain.
+    Indian market (MCX/sarafa) rates me duty aur GST ki wajah se thoda antar ho sakta hai.
+  </footer>
+
+<script>
+const OZ = 31.1034768;
+const fmt = n => "₹" + Math.round(n).toLocaleString("en-IN");
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("fail");
+  return r.json();
+}
+
+async function loadRates() {
+  const loader = document.getElementById("loader");
+  loader.style.display = "block"; loader.className = "loader";
+  loader.textContent = "⏳ Rate load ho rahi hai...";
+  try {
+    const [gold, silver, fx] = await Promise.all([
+      getJSON("https://api.gold-api.com/price/XAU"),
+      getJSON("https://api.gold-api.com/price/XAG"),
+      getJSON("https://open.er-api.com/v6/latest/USD")
+    ]);
+    const inr = fx.rates.INR;
+    const goldPerG = gold.price * inr / OZ;
+    const silverPerG = silver.price * inr / OZ;
+
+    document.getElementById("g24").innerText = fmt(goldPerG * 10);
+    document.getElementById("g22").innerText = fmt(goldPerG * (22/24) * 10);
+    document.getElementById("g18").innerText = fmt(goldPerG * 0.75 * 10);
+    document.getElementById("silver").innerText = fmt(silverPerG * 1000);
+    document.getElementById("g24g").innerText = "≈ " + fmt(goldPerG) + " / gram";
+    document.getElementById("g22g").innerText = "≈ " + fmt(goldPerG * 22/24) + " / gram";
+    document.getElementById("silverg").innerText = "≈ " + fmt(silverPerG) + " / gram";
+
+    document.getElementById("cards").style.display = "grid";
+    loader.style.display = "none";
+    const time = new Date().toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata"});
+    document.getElementById("info").innerText =
+      "🕐 Updated: " + time + " IST | USD→INR: ₹" + inr.toFixed(2);
+  } catch(e) {
+    loader.className = "loader error";
+    loader.textContent = "❌ Load nahi hui, thodi der baad Refresh dabao.";
+  }
+}
+
+loadRates();
+setInterval(loadRates, 5 * 60 * 1000);
+</script>
+</body>
+</html>
